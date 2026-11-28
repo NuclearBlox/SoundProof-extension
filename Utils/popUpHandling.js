@@ -257,6 +257,8 @@ const POPUP_CSS = `
         --human-low: #10b981;
         --ai: #ef4444;
         --ai-low: #f59e0b;
+        --blue-light: #60a5fa;
+        --blue-deep: #2563eb;
         --bg: #0c0c0e;
         --text: #f4f4f5;
         --dim: #71717a;
@@ -330,6 +332,7 @@ const POPUP_CSS = `
 
     /* Keep real content above the glow orb */
     .top,
+    .topTwa,
     .views,
     .footer {
         position: relative;
@@ -339,6 +342,7 @@ const POPUP_CSS = `
 
     /* ======================================================================
        Header: artist name + verdict
+       (.top on the AI view, .topTwa on the Personal view; setView swaps them)
        ====================================================================== */
 
     .top {
@@ -347,6 +351,13 @@ const POPUP_CSS = `
         align-items: center;
         gap: 12px;
         margin-bottom: 12px;
+    }
+
+    .topTwa { /* the personal list needs a different one because of looks */
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
     }
 
     .name-box {
@@ -845,6 +856,30 @@ const POPUP_CSS = `
         font-weight: 500;
     }
 
+    /* Small "beta" chip right next to the Terms title: same shape as the
+       outlined chips, but with a subtle blue gradient border and blue text */
+    .beta-tag {
+        box-sizing: border-box;
+        align-self: center;
+        padding: 3px 6px;
+
+        border: 2px solid transparent;
+        border-radius: 6px;
+        background:
+            linear-gradient(var(--bg), var(--bg)) padding-box,
+            linear-gradient(90deg, var(--blue-light), var(--blue-deep)) border-box;
+
+        color: var(--blue-light);
+        font-size: 8px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+
+        cursor: default;
+        user-select: none;
+    }
+
     .grid {
         display: flex;
         flex-wrap: wrap;
@@ -1045,7 +1080,7 @@ function buildCardHtml(artist) {
     return `
         <div class="glow-orb" id="glow"></div>
 
-        <!-- Header: artist name + verdict -->
+        <!-- Header: artist name + verdict (class swaps .top <-> .topTwa in setView) -->
         <div class="top">
             <div class="name-box">
                 <div class="name">${escapeHtml(artist)}</div>
@@ -1097,6 +1132,7 @@ function buildCardHtml(artist) {
                     <div class="p-head">
                         <span class="p-title">Terms</span>
                         <span class="p-hint">click a term to block it</span>
+                        <span class="beta-tag" title="Personal blocking is still in beta">beta</span>
                     </div>
                     <div class="grid" id="term-chips"></div>
                 </div>
@@ -1279,7 +1315,7 @@ function renderStats(shadow, status, verdict) {
 }
 
 function renderVoteButtons(shadow, artist, status, badge, platformClass, songTitle) {
-    const btns = shadow.querySelector('.btns');
+    const btns = shadow.querySelector('.view-ai .btns');
 
     if (status.out_verified) {
         btns.innerHTML = `
@@ -1350,6 +1386,15 @@ function setView(shadow, host, view) {
     shadow.querySelectorAll('.sw-btn[data-view]').forEach((btn) => {
         btn.setAttribute('aria-pressed', String(btn.dataset.view === view));
     });
+
+    // The Personal view uses the .topTwa header (no bottom margin); the AI view uses .top.
+    // Done before measuring so the new height includes the header change.
+    const header = shadow.querySelector('.top, .topTwa');
+    if (header) {
+        const isPersonal = view === 'personal';
+        header.classList.toggle('topTwa', isPersonal);
+        header.classList.toggle('top', !isPersonal);
+    }
 
     const newHeight = host.getBoundingClientRect().height;
     const maxTop = window.innerHeight - newHeight - POPUP_MARGIN;
